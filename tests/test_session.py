@@ -39,6 +39,8 @@ class ScriptedPeer:
 
         self.server = None
         self.tasks = set()
+        self.writers = set()
+        self.closing = False
 
         self.connections = 0
         self.initializations = 0
@@ -62,6 +64,12 @@ class ScriptedPeer:
         return self
 
     def _accept(self, reader, writer):
+        # Track writers before their handler starts. A task cancelled
+        # before its first instruction cannot execute its finally block.
+        if self.closing:
+            writer.close()
+            return
+        self.writers.add(writer)
         self.connections += 1
 
         connection = self.connections
@@ -75,6 +83,9 @@ class ScriptedPeer:
         )
 
         self.tasks.add(task)
+        task.add_done_callback(
+            lambda completed: self.writers.discard(writer)
+        )
 
     @staticmethod
     def response(request):
@@ -205,12 +216,17 @@ class ScriptedPeer:
                 pass
 
     async def close(self):
+        self.closing = True
         if self.server is not None:
             self.server.close()
-            await self.server.wait_closed()
 
+        # Python 3.12+ can wait for active client transports in
+        # Server.wait_closed(). Stop those transports and handlers
+        # first, even when a client runtime has not yet been closed.
+        writers = tuple(self.writers)
         tasks = tuple(self.tasks)
-
+        for writer in writers:
+            writer.close()
         for task in tasks:
             if not task.done():
                 task.cancel()
@@ -219,6 +235,12 @@ class ScriptedPeer:
             *tasks,
             return_exceptions=True,
         )
+        await asyncio.gather(
+            *(writer.wait_closed() for writer in writers),
+            return_exceptions=True,
+        )
+        if self.server is not None:
+            await self.server.wait_closed()
 
         for result in results:
             if isinstance(

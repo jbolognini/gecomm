@@ -151,16 +151,19 @@ class TransportTests(
         self.tasks = set()
         self.writers = set()
         self.connections = 0
+        self.closing = False
 
     async def asyncTearDown(self):
+        self.closing = True
         if self.server is not None:
             self.server.close()
-            await self.server.wait_closed()
 
-        for writer in tuple(self.writers):
+        # Close clients before waiting for the server to finish.
+        writers = tuple(self.writers)
+        for writer in writers:
             writer.close()
 
-        for task in self.tasks:
+        for task in tuple(self.tasks):
             if not task.done():
                 task.cancel()
 
@@ -168,6 +171,13 @@ class TransportTests(
             *self.tasks,
             return_exceptions=True,
         )
+
+        await asyncio.gather(
+            *(writer.wait_closed() for writer in writers),
+            return_exceptions=True,
+        )
+        if self.server is not None:
+            await self.server.wait_closed()
 
         for outcome in outcomes:
             if isinstance(
@@ -180,14 +190,10 @@ class TransportTests(
 
     async def start_peer(self, handler):
         async def serve(reader, writer):
-            self.writers.add(writer)
-
             try:
                 await handler(reader, writer)
 
             finally:
-                self.writers.discard(writer)
-
                 writer.close()
 
                 try:
@@ -196,6 +202,10 @@ class TransportTests(
                     pass
 
         def accept(reader, writer):
+            if self.closing:
+                writer.close()
+                return
+            self.writers.add(writer)
             self.connections += 1
 
             task = asyncio.create_task(
@@ -203,6 +213,9 @@ class TransportTests(
             )
 
             self.tasks.add(task)
+            task.add_done_callback(
+                lambda completed: self.writers.discard(writer)
+            )
 
         self.server = await asyncio.start_server(
             accept,
