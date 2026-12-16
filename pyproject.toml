@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gecomm"
+version = "0.1.0.dev0"
+description = "Pure-Python GE SRTP communication library"
+authors = [{ name = "Jesse Bolognini" }]
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = [
+    "plc",
+    "srtp",
+    "ge",
+    "emerson",
+    "industrial-automation",
+    "scada"
+]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Operating System :: OS Independent",
+    "Topic :: System :: Networking"
+]
+
+[tool.setuptools]
+packages = ["gecomm"]
+include-package-data = false

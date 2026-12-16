@@ -1,0 +1,31 @@
+include README.md
+include CHANGELOG.md
+include CONTRIBUTING.md
+include SECURITY.md
+include LICENSE
+include pyproject.toml
+include MANIFEST.in
+include run_tests.py
+include run_benchmarks.py
+include run_polling_benchmarks.py
+include run_polling_recovery.py
+include run_catalog_check.py
+include run_hardware_check.py
+include run_release_check.py
+
+recursive-include gecomm *.py
+recursive-include tests *.py
+recursive-include docs *.md
+
+prune reference
+prune Reference
+prune .forge
+prune .venv
+
+global-exclude *.pyc
+global-exclude *.pyo
+global-exclude *.pem
+global-exclude *.key
+global-exclude *.der
+global-exclude *.pcap
+global-exclude *.pcapng
