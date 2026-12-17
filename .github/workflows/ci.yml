@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUNBUFFERED: '1'
+  GECOMM_TEST_WATCHDOG_SECONDS: '90'
+
 jobs:
   tests:
     name: Tests / ${{ matrix.os }} / Python ${{ matrix.python-version }}
@@ -27,6 +31,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Isolated runtime admission regression
+        run: python run_tests.py -k test_admission_before_loop_submission
       - name: Regression suite
         run: python run_tests.py
       - name: Source inventory audit

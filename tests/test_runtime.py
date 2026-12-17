@@ -395,6 +395,20 @@ class RuntimeTests(
             runtime.pending, 0
         )
 
+    async def test_peer_cleanup_before_runtime_shutdown(self):
+        # Deliberately register the peer after the runtime so LIFO
+        # cleanup closes the server first, as in the admission test.
+        runtime = self.runtime()
+        peer = await self.peer()
+        session = self.session(runtime, peer)
+        reply = await self.read(runtime, session, 1)
+        self.assertEqual(reply.payload, b"\x01\x00")
+        self.assertFalse(runtime.closed)
+        # A server with a live client must close independently.
+        await asyncio.wait_for(peer.close(), timeout=2)
+        self.assertFalse(runtime.closed)
+        self.assertTrue(all(task.done() for task in peer.tasks))
+
     async def test_admission_before_loop_submission(self):
         runtime = self.runtime(
             max_pending=1
